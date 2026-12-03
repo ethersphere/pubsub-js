@@ -1,6 +1,6 @@
 {
   "name": "swarm-pubsub",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Swarm pubsub for browsers and Node.js: connect to a broker node over libp2p, no local Bee node required",
   "keywords": [
     "swarm",
@@ -29,6 +29,12 @@
       "default": "./dist/index.js"
     }
   },
+  "imports": {
+    "#platform": {
+      "node": "./src/platform.node.ts",
+      "default": "./src/platform.ts"
+    }
+  },
   "files": [
     "dist/index.js",
     "dist/node.js",
@@ -44,7 +50,6 @@
     "build": "vite build && vite build --mode node && tsc --emitDeclarationOnly",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
-    "prepare": "patch-package",
     "chat": "vite examples/chat",
     "bridge": "node scripts/ws-bridge.ts",
     "test:live": "node test/live.ts && node test/live-game.ts",
@@ -52,22 +57,13 @@
     "test:e2e": "playwright install chromium-headless-shell && node test/browser-node.ts"
   },
   "devDependencies": {
-    "@chainsafe/libp2p-noise": "^17.0.0",
-    "@chainsafe/libp2p-yamux": "^8.0.1",
-    "@libp2p/identify": "^4.1.18",
-    "@libp2p/interface": "^3.4.0",
-    "@libp2p/tcp": "^11.0.32",
-    "@libp2p/websockets": "^10.1.25",
-    "@multiformats/multiaddr": "^13.0.3",
+    "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@types/node": "^26.6.6",
     "@types/ws": "^8.18.2",
-    "libp2p": "^3.5.1",
-    "patch-package": "^8.0.1",
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
-    "uint8arraylist": "^3.0.2",
     "vite": "^8.3.5",
     "ws": "^8.22.1"
   }

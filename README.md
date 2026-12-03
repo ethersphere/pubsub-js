@@ -1,8 +1,8 @@
 # swarm-pubsub
 
-Publish and receive [Swarm](https://www.ethswarm.org) pubsub messages from the browser or Node.js. There is no local Bee node, no server of your own and no database: the library connects to a broker node over libp2p and speaks the BPS protocol itself.
+Publish and receive [Swarm](https://www.ethswarm.org) pubsub messages from the browser or Node.js. There is no local Bee node, no server of your own and no database: the library connects to a broker node over libp2p and speaks the BPS protocol itself. It has no dependencies and adds about 33 kB gzipped to a browser app.
 
-Use it to give any app live, signed, many-to-many messaging: chat, game state, live feeds, presence, or commands between devices and agents. It works with channels from bee-js and [`sample-bps`](https://github.com/slapec93/sample-bps): the chunks are byte-for-byte identical.
+Use it to give any app live, signed messaging in any shape: one-to-many broadcasts, many-to-many rooms, and one-to-one conversations. Chat, game state, live feeds, presence, or commands between devices and agents all fit. It works with channels from bee-js and [`sample-bps`](https://github.com/slapec93/sample-bps): the chunks are byte-for-byte identical.
 
 ## Quick start
 
@@ -43,12 +43,12 @@ The **roster** is the owner's list of seats. A publisher's address is proven by 
 
 Most apps are one of these four shapes, or a combination:
 
-| Pattern                 | Who publishes                   | Good for                                                                    |
-| ----------------------- | ------------------------------- | --------------------------------------------------------------------------- |
-| **Broadcast**           | The owner                       | Live scores, price tickers, notifications, status pages, live blogs, event streams from a backend to browsers |
-| **Group room**          | The owner and seats             | Team chat, shared cursors, presence, collaborative editing, multi-device sync |
-| **Authority**           | Seats send, the owner decides   | Multiplayer games, auctions, voting, shared whiteboards, anything with one source of truth |
-| **Two channels**        | Each side owns its own channel  | Request and response, commands to devices or bots, agent-to-agent messaging, WebRTC signalling |
+| Pattern                 | Shape                           | Who publishes                   | Good for                                                                    |
+| ----------------------- | ------------------------------- | ------------------------------- | --------------------------------------------------------------------------- |
+| **Broadcast**           | One-to-many                     | The owner                       | Live scores, price tickers, notifications, status pages, live blogs, event streams from a backend to browsers |
+| **Group room**          | Many-to-many                    | The owner and seats             | Team chat, shared cursors, presence, collaborative editing, multi-device sync |
+| **Authority**           | Many-to-one, then one-to-many   | Seats send, the owner decides   | Multiplayer games, auctions, voting, shared whiteboards, anything with one source of truth |
+| **Two channels**        | One-to-one                      | Each side owns its own channel  | Request and response, commands to devices or bots, agent-to-agent messaging, WebRTC signalling |
 
 ### Broadcast
 
@@ -78,7 +78,7 @@ await room.setRoster([memberAddress, anotherMemberAddress])
 
 ### Two channels
 
-When two parties shouldn't need a roster, each owns a channel and subscribes to the other's. Nobody has to grant anything, which suits request and response between a client and a service:
+For one-to-one messaging where neither party should need a roster, each owns a channel and subscribes to the other's. A room with one seat works too, but then the owner must grant it. Nobody has to grant anything, which suits request and response between a client and a service:
 
 ```ts
 const responses = await serverBroker.publish(`responses-${clientAddress}`, serverKey)
@@ -256,23 +256,22 @@ Timings from one test client to one broker over `wss://`. Yours depend on your d
 
 | Operation                                  | Measured                 |
 | ------------------------------------------ | ------------------------ |
-| `connect`                                  | About 3 seconds          |
-| Joining a channel                          | 1 to 2 seconds           |
+| `connect`                                  | Under 1 second           |
+| Joining a channel                          | Under 1 second           |
 | One message, publisher to subscriber       | 0.3 to 0.5 seconds       |
 | Request and response on two channels       | About 0.9 seconds        |
-| Burst of 1000 messages of 100 bytes        | All delivered in 2 to 4 seconds |
-| Burst of 200 messages of 4096 bytes        | All delivered in 4 to 6 seconds |
+| Burst of 1000 messages of 100 bytes        | All delivered in about 2 seconds |
+| Burst of 200 messages of 4096 bytes        | All delivered in under 1 second  |
 
 ## API
 
 ### `connect(address, options?)`
 
-Opens a connection to a broker and returns a `Broker`. `address` is a multiaddr; include `/p2p/<peer id>` so the library verifies it reached the right node. Browsers need `wss` (`/tls/ws`), except on `localhost`. Node.js 22 or newer can also use `ws`, or TCP with the `transports` option.
+Opens a connection to a broker and returns a `Broker`. `address` is a multiaddr; include `/p2p/<peer id>` so the library verifies it reached the right node. Browsers need `wss` (`/tls/ws`, `/tls/sni/<host>/ws` or `/wss`), except on `localhost`. Node.js 22 or newer can also use `ws`, or plain TCP such as `/ip4/203.0.113.7/tcp/1634/p2p/Qm...`. `connect` gives up after 10 seconds without an answer.
 
-| Option       | Default        | Meaning                                                  |
-| ------------ | -------------- | -------------------------------------------------------- |
-| `networkId`  | `1n` (mainnet) | Swarm network id                                         |
-| `transports` | WebSockets     | libp2p transports, such as `[tcp()]` in Node              |
+| Option      | Default        | Meaning          |
+| ----------- | -------------- | ---------------- |
+| `networkId` | `1n` (mainnet) | Swarm network id |
 
 ### `broker.publish(topic, privateKey, options?)`
 
@@ -362,12 +361,15 @@ npm run bridge
 
 ## Broker requirements
 
-The broker is a Bee node built from [bee#5626](https://github.com/ethersphere/bee/pull/5626), started with `bps-broker: true`. Browsers also need a `wss://` endpoint with a certificate they trust. [DESIGN.md](DESIGN.md) describes the two ways to set that up.
+The broker is a Bee node, version 2.8.4 or newer, started with `bps-broker: true`. Browsers also need a `wss://` endpoint with a certificate they trust. There are two ways to get one:
+
+- **AutoTLS.** Set `p2p-wss-enable: true` in Bee's config and open the WSS port (`p2p-wss-addr`, `:1635` by default; set `nat-wss-addr` behind NAT). Bee gets a `libp2p.direct` certificate by itself and announces a `/tls/sni/<host>/ws` address, which `connect` accepts as it is.
+- **A WebSocket to TCP bridge behind your own domain.** libp2p over WebSocket carries the same bytes as over TCP, so a bridge such as `websockify 127.0.0.1:1636 127.0.0.1:1634`, behind nginx or Caddy terminating TLS on port 443, works with no change to Bee. The address is then `/dns4/<your domain>/tcp/443/tls/ws/p2p/<peer id>`. Bee sees every browser as coming from `127.0.0.1`, which is fine below its limit of 200 connections per IP.
 
 ## Development
 
 ```sh
-npm install        # also applies patches/ to libp2p
+npm install
 npm run typecheck
 npm test
 npm run test:live  # protocol and game example against a real broker
@@ -377,7 +379,7 @@ npm run test:e2e   # after build: a browser and a Node.js client message each ot
 
 `npm publish` runs typecheck, tests, build and `test:e2e`, in that order, and stops at the first failure. `test:e2e` installs Playwright's headless Chromium if it is missing.
 
-The package ships two bundles, `dist/index.js` for browsers and `dist/node.js` for Node.js, picked automatically through `exports`. Both include libp2p, with the patches in `patches/`, so users of the package need nothing extra.
+The package ships two bundles, `dist/index.js` for browsers and `dist/node.js` for Node.js, picked automatically through `exports`. Both are self-contained, so users of the package need nothing extra. The libp2p part (multistream-select, Noise, yamux and identify) is our own code, and the cryptography comes from the bundled noble libraries.
 
 ## License
 
