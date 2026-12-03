@@ -1,0 +1,74 @@
+{
+  "name": "swarm-pubsub",
+  "version": "1.0.0",
+  "description": "Swarm pubsub for browsers and Node.js: connect to a broker node over libp2p, no local Bee node required",
+  "keywords": [
+    "swarm",
+    "ethswarm",
+    "bee",
+    "pubsub",
+    "libp2p",
+    "websocket",
+    "browser",
+    "nodejs"
+  ],
+  "homepage": "https://github.com/Cafe137/swarm-pubsub.js#readme",
+  "bugs": "https://github.com/Cafe137/swarm-pubsub.js/issues",
+  "license": "BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cafe137/swarm-pubsub.js.git"
+  },
+  "type": "module",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/node.js",
+    "dist/index.d.ts",
+    "dist/THIRD_PARTY_LICENSES.md",
+    "dist/THIRD_PARTY_LICENSES.node.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "vite build && vite build --mode node && tsc --emitDeclarationOnly",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "prepare": "patch-package",
+    "chat": "vite examples/chat",
+    "bridge": "node scripts/ws-bridge.ts",
+    "test:live": "node test/live.ts && node test/live-game.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run test:e2e",
+    "test:e2e": "playwright install chromium-headless-shell && node test/browser-node.ts"
+  },
+  "devDependencies": {
+    "@chainsafe/libp2p-noise": "^17.0.0",
+    "@chainsafe/libp2p-yamux": "^8.0.1",
+    "@libp2p/identify": "^4.1.18",
+    "@libp2p/interface": "^3.4.0",
+    "@libp2p/tcp": "^11.0.32",
+    "@libp2p/websockets": "^10.1.25",
+    "@multiformats/multiaddr": "^13.0.3",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
+    "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.2",
+    "libp2p": "^3.5.1",
+    "patch-package": "^8.0.1",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2",
+    "uint8arraylist": "^3.0.2",
+    "vite": "^8.3.5",
+    "ws": "^8.22.1"
+  }
+}
