@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Swarm pubsub chat</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+      h1 { font-size: 1.25rem; }
+      label { display: block; margin-top: 0.75rem; font-size: 0.85rem; }
+      input { width: 100%; box-sizing: border-box; padding: 0.4rem; font: inherit; }
+      button { margin: 0.75rem 0.5rem 0 0; padding: 0.4rem 0.8rem; font: inherit; }
+      code { overflow-wrap: anywhere; }
+      #log { height: 20rem; overflow-y: auto; margin: 1rem 0; padding: 0.5rem; border: 1px solid #8884; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+      #log div { overflow-wrap: anywhere; }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Swarm pubsub chat</h1>
+    <p>Your address: <code id="address"></code></p>
+    <form id="join">
+      <label>Broker multiaddr <input id="broker" required /></label>
+      <label>Room <input id="room" value="sample-bps" required /></label>
+      <label>Owner address (empty: you own the room) <input id="owner" /></label>
+      <button type="submit" name="mode" value="publish">Join to publish</button>
+      <button type="submit" name="mode" value="subscribe">Listen only</button>
+    </form>
+    <div id="log"></div>
+    <form id="chat" hidden>
+      <input id="message" placeholder="Type a message, /roster <address> ..., /end or /quit" autocomplete="off" />
+    </form>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
