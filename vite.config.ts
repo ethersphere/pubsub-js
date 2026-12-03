@@ -10,7 +10,11 @@ export default defineConfig(({ mode }) =>
           emptyOutDir: false,
           license: { fileName: 'THIRD_PARTY_LICENSES.node.md' },
           rolldownOptions: {
-            output: { entryFileNames: 'node.js', minify: { compress: true, mangle: true, codegen: false } },
+            output: {
+              entryFileNames: 'node.js',
+              comments: { jsdoc: false },
+              minify: { compress: true, mangle: true, codegen: false },
+            },
           },
         },
       }

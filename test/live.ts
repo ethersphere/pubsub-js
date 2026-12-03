@@ -1,9 +1,6 @@
-import { tcp } from '@libp2p/tcp'
 import { addressFromPrivateKey, connect, generatePrivateKey, type Message } from '../src/index.ts'
 
 const BROKER = process.env.BROKER ?? '/dns4/broker.hiveway.xyz/tcp/443/tls/ws/p2p/QmUgerWFMatCRrThTqm2EwRRKhb3kprgfMWDXrLx9EefZ5'
-const transports = BROKER.includes('/ws') ? undefined : [tcp()]
-const options = transports ? { transports } : {}
 
 function sleep(millis: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, millis))
@@ -30,12 +27,12 @@ const seen = (message: Message) => received.push(`${message.publisher.slice(0, 6
 let roster: string[] = []
 
 const started = Date.now()
-const ownerBroker = await connect(BROKER, options)
+const ownerBroker = await connect(BROKER)
 console.log(`ok: handshake in ${Date.now() - started} ms`)
 const publisher = await ownerBroker.publish(topic, ownerKey)
 console.log('ok: owner authenticated')
 
-const subscriberBroker = await connect(BROKER, options)
+const subscriberBroker = await connect(BROKER)
 let closed: { ended: boolean; error?: Error } | undefined
 const subscription = await subscriberBroker.subscribe(owner, topic, {
   onMessage: seen,
@@ -48,7 +45,7 @@ await sleep(300)
 await publisher.send('hello swarm')
 await until(() => received.includes(`${owner.slice(0, 6)}:hello swarm`), 'subscriber received owner message')
 
-const seatBroker = await connect(BROKER, options)
+const seatBroker = await connect(BROKER)
 const seatPublisher = seatBroker.publish(topic, seatKey, { owner })
 await sleep(300)
 await publisher.setRoster([seat])
@@ -66,7 +63,7 @@ const beforeDrop = received.length
 await until(() => closed !== undefined && !closed.ended, 'subscriber saw the connection drop')
 await publisher.send('sent while disconnected')
 closed = undefined
-const resumedBroker = await connect(BROKER, options)
+const resumedBroker = await connect(BROKER)
 const resumed = await resumedBroker.subscribe(owner, topic, {
   onMessage: seen,
   onClose: event => (closed = event),

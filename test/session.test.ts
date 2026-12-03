@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Stream } from '@libp2p/interface'
 import { addressOf, fromHex, Kind, makeChunk, toHex } from '../src/crypto.ts'
 import { PublisherSession, SubscriptionSession } from '../src/client.ts'
 import type { Message } from '../src/index.ts'
-import { FrameReader } from '../src/stream.ts'
+import { Inbox } from '../src/bytes.ts'
+import type { Stream } from '../src/stream.ts'
 import { encodeMessage, encodeRepeated, frame } from '../src/wire.ts'
 
 const OWNER_KEY = fromHex('11'.repeat(32), 32)
@@ -14,21 +14,22 @@ const SEAT = addressOf(SEAT_KEY)
 const TOPIC = fromHex('22'.repeat(32), 32)
 const CHALLENGE = fromHex('33'.repeat(32), 32)
 
-class FakeStream {
+class FakeStream implements Stream {
   readonly sent: Uint8Array[] = []
   aborted: Error | undefined
-  private readonly queue: Uint8Array[] = []
-  private wake: (() => void) | undefined
-  private ended = false
+  closed = false
+  private readonly inbox = new Inbox()
 
   push(data: Uint8Array): void {
-    this.queue.push(data)
-    this.wake?.()
+    this.inbox.push(data)
   }
 
   finish(): void {
-    this.ended = true
-    this.wake?.()
+    this.inbox.close()
+  }
+
+  next(): Promise<Uint8Array | null> {
+    return this.inbox.next()
   }
 
   send(data: Uint8Array): boolean {
@@ -36,21 +37,17 @@ class FakeStream {
     return true
   }
 
+  drained(): Promise<void> {
+    return Promise.resolve()
+  }
+
+  async close(): Promise<void> {
+    this.closed = true
+  }
+
   abort(error: Error): void {
     this.aborted = error
     this.finish()
-  }
-
-  [Symbol.asyncIterator](): AsyncIterator<Uint8Array> {
-    return {
-      next: async () => {
-        while (this.queue.length === 0 && !this.ended) {
-          await new Promise<void>(resolve => (this.wake = resolve))
-        }
-        const value = this.queue.shift()
-        return value ? { done: false, value } : { done: true, value: undefined }
-      },
-    }
   }
 }
 
@@ -64,8 +61,7 @@ function subscribe() {
   const messages: Message[] = []
   const rosters: string[][] = []
   const subscription = new SubscriptionSession(
-    stream as unknown as Stream,
-    new FrameReader(stream as unknown as Stream),
+    stream,
     CHALLENGE,
     TOPIC,
     OWNER,
@@ -92,8 +88,7 @@ test('a handler that throws does not close the channel', async t => {
   const stream = new FakeStream()
   const seen: string[] = []
   const subscription = new SubscriptionSession(
-    stream as unknown as Stream,
-    new FrameReader(stream as unknown as Stream),
+    stream,
     CHALLENGE,
     TOPIC,
     OWNER,
@@ -132,6 +127,7 @@ test('a publisher who is not on the roster is dropped', async () => {
   stream.finish()
   assert.deepEqual(await subscription.closed, { ended: false })
   assert.equal(stream.aborted, undefined)
+  assert.equal(stream.closed, true)
   assert.deepEqual(messages.map(message => message.publisher), [OWNER])
 })
 
@@ -164,8 +160,7 @@ test('an end of stream from the owner ends the channel', async () => {
 test('concurrent sends use distinct indexes', async () => {
   const stream = new FakeStream()
   const publisher = new PublisherSession(
-    stream as unknown as Stream,
-    new FrameReader(stream as unknown as Stream),
+    stream,
     CHALLENGE,
     TOPIC,
     OWNER,
@@ -180,8 +175,7 @@ test('concurrent sends use distinct indexes', async () => {
 test('only the owner may manage a channel', async () => {
   const stream = new FakeStream()
   const seat = new PublisherSession(
-    stream as unknown as Stream,
-    new FrameReader(stream as unknown as Stream),
+    stream,
     CHALLENGE,
     TOPIC,
     OWNER,

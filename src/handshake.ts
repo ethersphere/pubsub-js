@@ -1,7 +1,6 @@
-import type { Connection } from '@libp2p/interface'
-import type { Multiaddr } from '@multiformats/multiaddr'
+import type { Connection } from './connection.ts'
 import { addressOf, keccak, personalSign, randomBytes } from './crypto.ts'
-import { FrameReader, write } from './stream.ts'
+import { write } from './stream.ts'
 import { concat, decodeMessage, encodeMessage, utf8 } from './wire.ts'
 
 const HANDSHAKE_PROTOCOL = '/swarm/handshake/15.0.0/handshake'
@@ -32,12 +31,11 @@ function readObservedUnderlay(synAck: Uint8Array): Uint8Array {
   return observed
 }
 
-export async function handshake(connection: Connection, address: Multiaddr, networkId: bigint): Promise<void> {
+export async function handshake(connection: Connection, address: Uint8Array, networkId: bigint): Promise<void> {
   const stream = await connection.newStream(HANDSHAKE_PROTOCOL)
-  const reader = new FrameReader(stream)
   try {
-    await write(stream, encodeMessage([address.bytes]))
-    const synAck = await reader.next()
+    await write(stream, encodeMessage([address]))
+    const synAck = await stream.next()
     if (!synAck) {
       throw new Error('broker closed the handshake')
     }
@@ -56,7 +54,7 @@ export async function handshake(connection: Connection, address: Multiaddr, netw
       stream,
       encodeMessage([encodeMessage([underlay, signature, overlay, nonce, timestamp]), networkId, false]),
     )
-    await reader.next()
+    await stream.next()
     await stream.close()
   } catch (error) {
     stream.abort(error as Error)

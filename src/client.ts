@@ -1,10 +1,4 @@
-import { noise } from '@chainsafe/libp2p-noise'
-import { yamux } from '@chainsafe/libp2p-yamux'
-import { identify } from '@libp2p/identify'
-import type { Connection, Libp2p, Stream } from '@libp2p/interface'
-import { webSockets } from '@libp2p/websockets'
-import { multiaddr } from '@multiformats/multiaddr'
-import { createLibp2p } from 'libp2p'
+import { type Connection, openConnection } from './connection.ts'
 import {
   addressOf,
   chunkPayload,
@@ -29,12 +23,11 @@ import type {
   Subscription,
   Topic,
 } from './index.ts'
-import { answerHeaders, exchangeHeaders, FrameReader, write } from './stream.ts'
+import { parseMultiaddr } from './multiaddr.ts'
+import { exchangeHeaders, type Stream, write } from './stream.ts'
 import { decodeMessage, encodeMessage, encodeRepeated, utf8 } from './wire.ts'
 
 const BPS_PROTOCOL = '/swarm/bps/1.0.0/bps'
-const REQUIRED_PROTOCOLS = ['/swarm/pricing/1.0.0/pricing', '/swarm/hive/2.0.0/peers']
-const UNREACHABLE_ADDRESS = '/dns4/client.swarm-pubsub/tcp/1'
 const MAINNET = 1n
 const STATUS_OK = 1n
 const FEED_TOPIC = 1n
@@ -102,7 +95,6 @@ export class Session {
   protected readonly owner: string
   private readonly identity: string
   private readonly handlers: Handlers
-  private readonly reader: FrameReader
   private readonly roster: Set<string>
   private readonly closedResolvers: ((event: CloseEvent) => void)[] = []
   private closeEvent: CloseEvent | undefined
@@ -112,7 +104,6 @@ export class Session {
 
   constructor(
     stream: Stream,
-    reader: FrameReader,
     challenge: Uint8Array,
     topic: Uint8Array,
     owner: string,
@@ -121,7 +112,6 @@ export class Session {
     position?: Position,
   ) {
     this.stream = stream
-    this.reader = reader
     this.challenge = challenge
     this.topic = topic
     this.owner = owner
@@ -163,7 +153,7 @@ export class Session {
     const event: CloseEvent = { ended: false }
     try {
       for (;;) {
-        const frame = await this.reader.next()
+        const frame = await this.stream.next()
         if (!frame) {
           break
         }
@@ -172,6 +162,7 @@ export class Session {
           break
         }
       }
+      void this.stream.close().catch(() => undefined)
     } catch (error) {
       event.error = error as Error
       this.stream.abort(event.error)
@@ -276,7 +267,6 @@ export class PublisherSession extends Session implements Publisher {
 
   constructor(
     stream: Stream,
-    reader: FrameReader,
     challenge: Uint8Array,
     topic: Uint8Array,
     owner: string,
@@ -284,7 +274,7 @@ export class PublisherSession extends Session implements Publisher {
     options: PublishOptions,
   ) {
     const address = toHex(addressOf(privateKey))
-    super(stream, reader, challenge, topic, owner, address, options)
+    super(stream, challenge, topic, owner, address, options)
     this.address = address
     this.privateKey = privateKey
     const now = BigInt(Date.now())
@@ -338,19 +328,17 @@ export class PublisherSession extends Session implements Publisher {
 }
 
 export class BrokerConnection implements Broker {
-  private readonly node: Libp2p
   private readonly connection: Connection
 
-  constructor(node: Libp2p, connection: Connection) {
-    this.node = node
+  constructor(connection: Connection) {
     this.connection = connection
   }
 
   async subscribe(owner: string, topic: Topic, options: SubscribeOptions = {}): Promise<SubscriptionSession> {
     const address = normalizeAddress(owner)
     const bytes = topicBytes(topic)
-    const { stream, reader, challenge } = await this.join(bytes, address, EMPTY)
-    return new SubscriptionSession(stream, reader, challenge, bytes, address, '', options, options.position)
+    const { stream, challenge } = await this.join(bytes, address, EMPTY)
+    return new SubscriptionSession(stream, challenge, bytes, address, '', options, options.position)
   }
 
   async publish(topic: Topic, privateKey: string, options: PublishOptions = {}): Promise<PublisherSession> {
@@ -358,24 +346,23 @@ export class BrokerConnection implements Broker {
     const identity = addressOf(key)
     const owner = options.owner ? normalizeAddress(options.owner) : toHex(identity)
     const bytes = topicBytes(topic)
-    const { stream, reader, challenge } = await this.join(bytes, owner, identity)
-    const publisher = new PublisherSession(stream, reader, challenge, bytes, owner, key, options)
+    const { stream, challenge } = await this.join(bytes, owner, identity)
+    const publisher = new PublisherSession(stream, challenge, bytes, owner, key, options)
     await publisher.authenticate(options)
     return publisher
   }
 
   async close(): Promise<void> {
-    await this.node.stop()
+    this.connection.close()
   }
 
   private async join(topic: Uint8Array, owner: string, identity: Uint8Array) {
     const stream = await this.connection.newStream(BPS_PROTOCOL)
-    const reader = new FrameReader(stream)
     try {
-      await exchangeHeaders(stream, reader)
+      await exchangeHeaders(stream)
       const cohort = encodeMessage([topic, FEED_TOPIC, fromHex(owner, ADDRESS_SIZE)])
       await write(stream, encodeMessage([cohort, identity]))
-      const ack = await reader.next()
+      const ack = await stream.next()
       if (!ack) {
         throw new Error('the broker closed the stream during the join')
       }
@@ -391,7 +378,7 @@ export class BrokerConnection implements Broker {
       if (status !== STATUS_OK || challenge.length !== CHALLENGE_SIZE) {
         throw new Error(JOIN_STATUS[status.toString()] ?? 'the broker sent an invalid join response')
       }
-      return { stream, reader, challenge }
+      return { stream, challenge }
     } catch (error) {
       stream.abort(error as Error)
       throw error
@@ -399,36 +386,16 @@ export class BrokerConnection implements Broker {
   }
 }
 
-async function acceptAndDiscard(stream: Stream): Promise<void> {
-  const reader = new FrameReader(stream)
-  try {
-    await answerHeaders(stream, reader)
-    await reader.next()
-    await stream.close()
-  } catch (error) {
-    stream.abort(error as Error)
-  }
-}
-
 export async function connectToBroker(address: string, options: ConnectOptions): Promise<Broker> {
-  const target = multiaddr(address)
-  const node = await createLibp2p({
-    transports: (options.transports as never) ?? [webSockets()],
-    connectionEncrypters: [noise()],
-    streamMuxers: [yamux()],
-    addresses: { announce: [UNREACHABLE_ADDRESS] },
-    connectionGater: { denyDialMultiaddr: () => false },
-    services: { identify: identify() },
+  const target = parseMultiaddr(address)
+  const connection = await openConnection(target).catch((cause: unknown) => {
+    throw new Error(`could not reach the broker at ${address}`, { cause })
   })
-  await node.handle(REQUIRED_PROTOCOLS, stream => acceptAndDiscard(stream))
   try {
-    const connection = await node.dial(target).catch((cause: unknown) => {
-      throw new Error(`could not reach the broker at ${address}`, { cause })
-    })
-    await handshake(connection, target, options.networkId ?? MAINNET)
-    return new BrokerConnection(node, connection)
+    await handshake(connection, target.bytes, options.networkId ?? MAINNET)
+    return new BrokerConnection(connection)
   } catch (error) {
-    await node.stop()
+    connection.close()
     throw error
   }
 }

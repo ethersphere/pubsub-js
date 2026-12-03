@@ -6,7 +6,7 @@ export function utf8(value: string): Uint8Array {
   return textEncoder.encode(value)
 }
 
-export function concat(...parts: Uint8Array[]): Uint8Array {
+export function concat(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   let length = 0
   for (const part of parts) {
     length += part.length
@@ -18,6 +18,18 @@ export function concat(...parts: Uint8Array[]): Uint8Array {
     offset += part.length
   }
   return result
+}
+
+export function equal(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) {
+    return false
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) {
+      return false
+    }
+  }
+  return true
 }
 
 function varintSize(value: bigint): number {
@@ -79,7 +91,7 @@ export function encodeRepeated(field: number, values: Uint8Array[]): Uint8Array 
   return concat(...parts)
 }
 
-export function frame(message: Uint8Array): Uint8Array {
+export function frame(message: Uint8Array): Uint8Array<ArrayBuffer> {
   const length = BigInt(message.length)
   const result = new Uint8Array(varintSize(length) + message.length)
   result.set(message, writeVarint(result, 0, length))

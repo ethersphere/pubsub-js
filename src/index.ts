@@ -46,7 +46,6 @@ export interface PublishOptions extends Handlers {
 
 export interface ConnectOptions {
   networkId?: bigint
-  transports?: ((components: any) => unknown)[]
 }
 
 export type Topic = string | Uint8Array
