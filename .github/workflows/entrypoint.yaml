@@ -1,0 +1,41 @@
+name: Entrypoint
+
+on:
+  push:
+    branches:
+      - 'main'
+  pull_request:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+jobs:
+  entrypoint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+
+      - name: Install npm deps
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      - name: Create npm package
+        run: npm pack
+
+      - name: Verify package entrypoint files
+        run: |
+          set -euo pipefail
+          tar -tf ./*.tgz > files.txt
+          for f in package/package.json package/dist/index.js package/dist/node.js package/dist/index.d.ts; do
+            grep -qx "$f" files.txt || { echo "::error::missing $f in package"; exit 1; }
+          done

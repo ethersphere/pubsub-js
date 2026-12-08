@@ -1,5 +1,5 @@
 {
-  "name": "swarm-pubsub",
+  "name": "@ethersphere/pubsub",
   "version": "2.0.0",
   "description": "Swarm pubsub for browsers and Node.js: connect to a broker node over libp2p, no local Bee node required",
   "keywords": [
@@ -12,12 +12,12 @@
     "browser",
     "nodejs"
   ],
-  "homepage": "https://github.com/Cafe137/swarm-pubsub.js#readme",
-  "bugs": "https://github.com/Cafe137/swarm-pubsub.js/issues",
+  "homepage": "https://github.com/ethersphere/pubsub-js#readme",
+  "bugs": "https://github.com/ethersphere/pubsub-js/issues",
   "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Cafe137/swarm-pubsub.js.git"
+    "url": "git+https://github.com/ethersphere/pubsub-js.git"
   },
   "type": "module",
   "module": "./dist/index.js",
