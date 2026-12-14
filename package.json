@@ -57,7 +57,7 @@
     "test:e2e": "playwright install chromium-headless-shell && node test/browser-node.ts"
   },
   "devDependencies": {
-    "@noble/ciphers": "^2.4.0",
+    "@noble/ciphers": "^2.5.0",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@types/node": "^26.6.6",
