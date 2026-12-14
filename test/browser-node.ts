@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { chromium } from 'playwright'
-import { addressFromPrivateKey, connect, generatePrivateKey } from 'swarm-pubsub'
+import { addressFromPrivateKey, connect, generatePrivateKey } from '@ethersphere/pubsub'
 
 const BROKER =
   process.env.BROKER ?? '/dns4/broker.hiveway.xyz/tcp/443/tls/ws/p2p/QmUgerWFMatCRrThTqm2EwRRKhb3kprgfMWDXrLx9EefZ5'

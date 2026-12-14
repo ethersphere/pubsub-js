@@ -1,4 +1,4 @@
-# swarm-pubsub
+# @ethersphere/pubsub
 
 Publish and receive [Swarm](https://www.ethswarm.org) pubsub messages from the browser or Node.js. There is no local Bee node, no server of your own and no database: the library connects to a broker node over libp2p and speaks the BPS protocol itself. It has no dependencies and adds about 33 kB gzipped to a browser app.
 
@@ -7,7 +7,7 @@ Use it to give any app live, signed messaging in any shape: one-to-many broadcas
 ## Quick start
 
 ```ts
-import { addressFromPrivateKey, connect, generatePrivateKey } from 'swarm-pubsub'
+import { addressFromPrivateKey, connect, generatePrivateKey } from '@ethersphere/pubsub'
 
 const broker = await connect('/dns4/broker.example.com/tcp/443/tls/ws/p2p/Qm...')
 
@@ -104,7 +104,7 @@ One party is the **game master**. It owns the channel and holds the only real co
 This is a small game where players walk around a 10 by 10 board. It runs in the browser or Node.js, and the game master can be either one. The source is [`examples/game/game.ts`](examples/game/game.ts), and `test/live-game.ts` runs it against a real broker.
 
 ```ts
-import type { Broker, Message, Publisher, Subscription } from 'swarm-pubsub'
+import type { Broker, Message, Publisher, Subscription } from '@ethersphere/pubsub'
 
 const BOARD_SIZE = 10
 const SNAPSHOT_MILLIS = 5000

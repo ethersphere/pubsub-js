@@ -1,0 +1,5 @@
+* @ethersphere/js
+
+# Workflows, release configuration and packaging
+/.github/   @ethersphere/release-reviewers
+/CODEOWNERS @ethersphere/release-reviewers
